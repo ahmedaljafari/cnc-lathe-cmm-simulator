@@ -4,6 +4,8 @@ A 3D simulator that runs in a web browser. A CNC lathe cuts a part, then a coord
 
 ![The lathe and the measuring machine](images/machines.jpg)
 
+**[Open the simulator in your browser](https://ahmedaljafari.github.io/cnc-lathe-cmm-simulator/)**
+
 **Video (50 seconds):** [wide](film/lathe-and-cmm-50s.mp4) · [tall, for phones](film/lathe-and-cmm-50s-vertical.mp4)
 
 ## What it shows
@@ -19,7 +21,7 @@ A 3D simulator that runs in a web browser. A CNC lathe cuts a part, then a coord
 
 There are three sample parts: a threaded hub, a chess pawn and a shaft. The G-code can be edited.
 
-## Run it
+## Run it on your computer
 
 You need Python (for a small local web server) and an internet connection (three.js and the fonts load from the web).
 
