@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lathe and measuring cell</title>
+<meta name="claude:search" content="A 3D machining cell: a CNC lathe cuts a part from a G-code program, then a bridge measuring machine (CMM) touches that same part and compares its sizes with the drawing. Add tool wear, see the part fail, correct the tool offset and cut again. White and petrol machines beside a control panel. Also: lathe simulator, coordinate measuring machine simulator, inspection trainer.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f1,#12201f);--panel:light-dark(#fff,#182a29);--ink:light-dark(#10201f,#e9f1ee);--dim:light-dark(#516361,#9db3af);--line:light-dark(#d3dad6,#2c4341);--pet:light-dark(#0e5a5e,#0b4c50);--read:#07191b;--acc:light-dark(#c5341a,#ff7a5e);--hot:light-dark(#fde7e1,#4a211a);--key:light-dark(#e8ece8,#233937);--go:#1f7f49}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 15px/1.4 Barlow,"Segoe UI",sans-serif;display:grid;grid-template:52px minmax(0,1fr)/300px minmax(0,1fr) 336px;grid-template-areas:"h h h" "l s r";overflow:hidden}
+header{grid-area:h;background:var(--pet);color:#fff;display:flex;align-items:center;gap:14px;padding:0 16px}
+h1{font-size:21px;font-weight:700;margin:0;white-space:nowrap}
+header label{display:flex;align-items:center;gap:8px;margin-left:auto}
+h2{font-size:15px;font-weight:700;margin:0 0 8px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+h2 span{font-weight:500;color:var(--dim)}
+button,select,input,textarea{font:inherit;color:inherit}
+button,select,input{min-height:38px;border:1px solid var(--line);border-radius:5px;background:var(--key);padding:0 10px}
+input{background:var(--panel);width:100%}
+button{cursor:pointer;font-weight:600}
+button:hover{border-color:var(--dim)}
+button:disabled{opacity:.45;cursor:default}
+button[aria-pressed=true]{background:var(--pet);color:#fff;border-color:var(--pet)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+header select{background:#0a474a;color:#fff;border-color:#4b8a8c}
+aside{display:flex;flex-direction:column;background:var(--panel);min-height:0}
+#L{grid-area:l;border-right:1px solid var(--line)}#R{grid-area:r;border-left:1px solid var(--line);overflow-y:auto}
+section{padding:12px 14px;border-bottom:1px solid var(--line)}
+#scene{grid-area:s;position:relative;overflow:hidden;background:light-dark(#cfd6d2,#1d2b2a)}
+#scene canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#wait{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:var(--dim)}
+#block{position:absolute;left:12px;top:12px;max-width:calc(100% - 140px);background:var(--read);color:#d8fff4;font:400 14px/1.3 "IBM Plex Mono",monospace;padding:8px 12px;border-radius:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#views{position:absolute;right:12px;top:12px;display:grid;gap:5px;width:126px}
+#views button{min-height:34px;font-size:14px;background:light-dark(#ffffffe6,#182a29e6)}
+#views button[aria-pressed=true]{background:var(--pet)}
+#views hr{border:0;margin:2px}
+#prog{flex:1;display:flex;flex-direction:column;min-height:0}
+#ed{flex:1;position:relative;overflow:hidden;border:1px solid var(--line);border-radius:5px;display:flex;font:400 14px/21px "IBM Plex Mono",monospace;min-height:120px;background:var(--bg)}
+#ed pre{margin:0;padding:6px 6px 90px;text-align:right;color:var(--dim);width:38px;flex:none;overflow:hidden;position:relative;height:100%}
+#code{flex:1;border:0;resize:none;background:none;padding:6px 8px 40px;white-space:pre;overflow:auto;outline-offset:-3px;position:relative;font:inherit;border-radius:0}
+#hl{position:absolute;left:0;right:0;height:21px;background:light-dark(#bfe3dd,#12605f);top:0;display:none}
+#hl.bad{background:var(--hot)}
+.row{display:flex;gap:6px;flex-wrap:wrap}.row>*{flex:1}
+#msg{height:168px;overflow-y:auto;font-size:14px}
+#msg p{margin:0 0 6px}#msg .bad{color:var(--acc);font-weight:600}#msg .ok{color:light-dark(#1b6e40,#7fd6a4)}
+#dro{background:var(--read);color:#d8fff4;border-bottom:0}
+#dro table{width:100%;border-collapse:collapse;font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums}
+#dro td,#dro th{padding:1px 0;text-align:right}
+#dro th{font:500 13px Barlow,sans-serif;color:#8fb8b1}
+#dro tr>:first-child{text-align:left;width:28px}
+#dro td{font-size:14px}#dro .big{font-size:23px;font-weight:700}
+#dro dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px;margin:10px 0 0}
+#dro dt{font-size:13px;color:#8fb8b1}#dro dd{margin:0;font:400 14px "IBM Plex Mono",monospace;white-space:nowrap}
+#load{height:5px;background:#17383a;border-radius:3px;margin-top:9px;overflow:hidden}#load i{display:block;height:100%;width:0;background:#49d0b4}
+#trans{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px}
+#trans button{min-height:52px}
+#start{background:var(--go);color:#fff;border-color:var(--go)}#hold{background:#b9770e;color:#fff;border-color:#b9770e}#start,#hold{font-size:16px}
+#hold.on{outline:3px solid #f0b429}
+#estop{background:#c8281a;color:#fff;border-color:#c8281a;border-radius:26px}
+.ov{display:grid;grid-template-columns:78px 1fr 50px;gap:8px;align-items:center;min-height:32px;font-size:14px}
+.ov input{padding:0;min-height:24px;accent-color:var(--pet)}.ov output{text-align:right;font-variant-numeric:tabular-nums}
+#tabs{display:none}
+#tools ol{list-style:none;margin:0;padding:0;font-size:14px}
+#tools li{display:grid;grid-template-columns:26px 1fr auto;gap:8px;padding:4px 6px;border-radius:4px}
+#tools li b{font-weight:700}#tools li i{font-style:normal;color:var(--dim)}
+#tools li.on{background:var(--pet);color:#fff}#tools li.on i{color:#cfe6e2}
+#sec{width:100%;height:120px;display:block;touch-action:pan-y}
+.f{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;font-size:14px}.f label{display:grid;gap:3px}
+#meas p{margin:0 0 6px;font-size:14px;color:var(--dim)}#meas p:empty{display:none}#meas #verdict{font-size:20px;font-weight:700;color:var(--ink);line-height:1.2}#meas #verdict.ok,#mrows .ok{color:light-dark(#1b6e40,#7fd6a4)}#meas #verdict.bad,#mrows .bad{color:var(--acc)}
+#msec{width:100%;height:110px;display:block}#mtab{width:100%;border-collapse:collapse;font-size:14px;margin:4px 0 10px;font-variant-numeric:tabular-nums}#mtab th{text-align:left;font-weight:500;color:var(--dim);font-size:13px}#mtab td{border-top:1px solid var(--line);padding:4px 4px 4px 0;vertical-align:top}#mrows td:nth-child(2){white-space:nowrap}#mrows td:last-child{font-weight:700;padding-right:0;text-align:right}
+#fix{width:100%;background:var(--pet);color:#fff;border-color:var(--pet);margin-bottom:8px}.ck{display:flex;gap:8px;align-items:center;font-size:14px;min-height:40px}.ck input{min-height:20px;width:20px;flex:none;accent-color:var(--pet)}.wr{display:grid;gap:3px;font-size:14px;margin-bottom:6px}#mpos{font-family:"IBM Plex Mono",monospace;white-space:pre-wrap;margin-top:4px!important}
+#load3{position:absolute;left:12px;bottom:12px;background:var(--read);color:#d8fff4;padding:6px 12px;border-radius:5px;font-size:14px}
+.jog{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}
+details summary{cursor:pointer;font-weight:600}details p{margin:6px 0;font-size:14px}
+@media(max-width:1060px){
+body{grid-template:48px minmax(200px,46%) auto auto minmax(0,1fr)/minmax(0,1fr);grid-template-areas:"h" "s" "t" "b" "p"}
+aside{display:contents}
+#trans{grid-area:t;background:var(--panel);grid-template-columns:repeat(6,1fr);padding:8px 12px}#trans button{min-height:44px;padding:0 4px;font-size:14px}
+#tabs{grid-area:b;display:flex;overflow-x:auto;background:var(--panel);border-bottom:1px solid var(--line);padding:0 8px}
+#tabs button{flex:1 0 auto;border:0;background:none;border-radius:0;min-height:44px;padding:0 11px}
+#tabs button[aria-selected=true]{box-shadow:inset 0 -3px var(--acc)}
+.pane{grid-area:p;overflow-y:auto;display:none!important;background:var(--panel)}
+.pane.on{display:block!important}#prog.on{display:flex!important}#dro.on{background:var(--read)}
+#msg{height:auto}
+}
+@media(max-width:1060px){#views{display:flex;left:0;right:0;top:auto;bottom:0;width:auto;overflow-x:auto;padding:8px;gap:6px;scrollbar-width:thin}#views button{flex:none;min-height:40px}#views hr{display:none}#load3{bottom:64px}}
+@media(min-width:1061px){#views{max-height:calc(100% - 24px);overflow-y:auto;scrollbar-width:thin}}
+@media(max-width:600px){h1{font-size:18px}header{padding:0 12px;gap:8px}header label span{display:none}header select{max-width:46vw}#trans{grid-template-columns:repeat(3,1fr)}#ed{font-size:16px}#views{display:flex;left:0;right:0;top:auto;bottom:0;width:auto;overflow-x:auto;padding:8px;gap:6px;scrollbar-width:none}#views button{flex:none;min-height:40px}#views hr{display:none}#tabs{scrollbar-width:none}h1{overflow:hidden;text-overflow:ellipsis}#block{left:8px;top:8px;max-width:calc(100% - 16px)}input,select{font-size:16px}}
+</style>
+</head>
+<body>
+<header><h1>Lathe and measuring cell</h1><label for="sample"><span>Program</span><select id="sample"></select></label></header>
+<aside id="L">
+  <section id="prog" class="pane on" data-t="Program">
+    <h2>Program <span id="est"></span></h2>
+    <div id="ed"><div id="hl"></div><pre id="gut" aria-hidden="true"></pre><textarea id="code" spellcheck="false" autocapitalize="characters" aria-label="G-code program" wrap="off"></textarea></div>
+    <div class="row" style="margin-top:8px"><button id="check">Check</button><button id="revert">Restore</button><button id="copy">Copy</button></div>
+  </section>
+  <section id="msgs" class="pane" data-t="Messages"><h2>Messages</h2><div id="msg" aria-live="polite"></div></section>
+</aside>
+<main id="scene"><div id="wait">Loading the 3D machine…</div><div id="block">Ready</div><div id="views"></div><div id="load3" hidden></div></main>
+<nav id="tabs" role="tablist"></nav>
+<aside id="R">
+  <section id="dro" class="pane" data-t="Position">
+    <table><thead><tr><th></th><th>Work</th><th>Machine</th><th>To go</th></tr></thead><tbody><tr><td>X</td><td class="big" id="wx"></td><td id="mx"></td><td id="gx"></td></tr><tr><td>Z</td><td class="big" id="wz"></td><td id="mz"></td><td id="gz"></td></tr></tbody></table>
+    <dl><div><dt>Spindle, rpm</dt><dd id="rpm"></dd></div><div><dt>Feed</dt><dd id="fd"></dd></div><div><dt>Tool</dt><dd id="tl"></dd></div><div><dt>Cycle</dt><dd id="cy"></dd></div><div><dt>Parts</dt><dd id="pc"></dd></div><div><dt>Spindle load</dt><dd id="ld"></dd></div></dl><div id="load"><i></i></div>
+  </section>
+  <section id="trans">
+    <button id="start">Cycle start</button><button id="hold">Feed hold</button><button id="estop">E-stop</button>
+    <button id="single" aria-pressed="false">Single block</button><button id="reset">Reset</button><button id="door" aria-pressed="true">Door open</button>
+  </section>
+  <section id="meas" class="pane" data-t="Measure"><h2>Measuring machine <span>simulated values</span></h2>
+    <p id="verdict"></p><p id="mnow"></p><canvas id="msec" aria-label="Measured part with touch points"></canvas>
+    <table id="mtab"><thead><tr><th>Size, mm</th><th>Drawing</th><th>Measured</th><th></th></tr></thead><tbody id="mrows"></tbody></table>
+    <p id="mhow">The lathe is still cutting. At 30× the part is ready in seconds. Measuring runs at 4× at most, so you can follow it.</p>
+    <p id="hint"></p><button id="fix" hidden></button>
+    <div class="row"><button id="again" disabled>Measure again</button></div>
+    <label class="ck"><input type="checkbox" id="auto" checked> Send each finished part here and follow it</label>
+    <label class="wr">Finish tool T2<select id="wear"><option value="0">Sharp edge</option><option value="0.08">Worn, cuts 0.08 mm too big</option><option value="0.15">Worn, cuts 0.15 mm too big</option></select></label><p id="offs"></p>
+    <p id="mpos"></p>
+  </section>
+  <section id="ovr" class="pane" data-t="Speed"><h2>Speed and overrides</h2>
+    <div class="row" id="play" style="margin-bottom:8px"></div>
+    <label class="ov">Feed<input type="range" id="fo" min="0" max="150" step="10" value="100"><output></output></label>
+    <label class="ov">Rapid<input type="range" id="ro" min="10" max="100" step="10" value="100"><output></output></label>
+    <label class="ov">Spindle<input type="range" id="so" min="50" max="120" step="10" value="100"><output></output></label>
+  </section>
+  <section id="wp" class="pane" data-t="Workpiece"><h2>Workpiece section <span id="dia"></span></h2>
+    <canvas id="sec" aria-label="Cross-section of the workpiece"></canvas>
+    <div class="f"><label>Diameter, mm<input id="sd" type="number" min="20" max="70" step="1"></label><label>Length, mm<input id="sl" type="number" min="40" max="180" step="5"></label><label>Material<select id="sm"><option value="steel">Steel</option><option value="aluminium">Aluminium</option><option value="brass">Brass</option></select></label><label>Centre hole<select id="st"><option value="0">No</option><option value="1">Yes, for tailstock</option></select></label></div>
+    <div class="row"><button id="blank">Load new blank</button></div>
+  </section>
+  <section id="man" class="pane" data-t="Manual"><h2>Manual</h2>
+    <div class="jog"><button data-j="1,0">X +</button><button data-j="0,-1">Z −</button><button data-j="0,1">Z +</button><button data-j="-1,0">X −</button><select id="inc" aria-label="Jog step"><option>0.1 mm</option><option selected>1 mm</option><option>10 mm</option></select><button id="home">Home</button></div>
+    <form id="mdi" class="row"><input id="mt" placeholder="One block, e.g. T0303" aria-label="Manual G-code block" style="flex:3"><button>Run</button></form>
+  </section>
+  <section id="tools" class="pane" data-t="Tools"><h2>Turret</h2><ol></ol></section>
+  <section id="help" class="pane" data-t="Codes" style="border:0"><details open><summary>Codes this lathe reads</summary>
+    <p>X is a diameter. Z0 is the finished front face.</p>
+    <p>G0 rapid, G1 line, G2 and G3 arcs (R or I K), G4 dwell, G28 home, G50 speed limit, G96 and G97 cutting speed or rpm, G98 and G99 feed per minute or per rev.</p>
+    <p>Cycles: G70 finish, G71 rough, G73 pattern repeat, G74 peck drill, G75 groove, G76 and G92 thread, G90 turn, G32 single thread.</p>
+    <p>M3 and M4 spindle, M5 stop, M8 and M9 coolant, M21 and M22 tailstock, M0 stop, M30 end.</p>
+    <p>There is no nose radius compensation (G41, G42), so tapers and arcs come out slightly oversize, as on a real lathe without it. The measuring machine uses a 4 mm ball, adds about 1.5 microns of made-up scatter, and leaves out threads, tapers and arcs. This is a learning model, not a check for running a real machine.</p></details></section>
+</aside>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="core.js"></script><script src="samples.js"></script><script src="cmm-core.js"></script><script src="machine.js"></script><script src="cmm.js"></script><script src="app.js"></script>
+</body>
+</html>
